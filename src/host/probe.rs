@@ -31,12 +31,28 @@ pub fn scene(mtm: MainThreadMarker, visible: bool) -> Window {
         p(-3200., -2200.)
     });
     w.orderBack(None);
+    // A black child attached outside the bright test window models the
+    // emulator toolbar. It must stay out of the video, even across resize.
+    let side = unsafe {
+        NSWindow::initWithContentRect_styleMask_backing_defer(
+            NSWindow::alloc(mtm),
+            r(w.frame().origin.x + 680., w.frame().origin.y, 120., 420.),
+            NSWindowStyleMask::Borderless,
+            NSBackingStoreType::Buffered,
+            false,
+        )
+    };
+    unsafe { side.setReleasedWhenClosed(false) };
+    side.setBackgroundColor(Some(&NSColor::blackColor()));
+    side.setIgnoresMouseEvents(true);
+    unsafe { w.addChildWindow_ordered(&side, NSWindowOrderingMode::Above) };
+    side.orderBack(None);
     let id = w.windowNumber() as u32;
     SCENE.with(|v| *v.borrow_mut() = Some(w));
     Window {
         id,
         pid: std::process::id() as i32,
-        app: "fixture".into(),
+        app: crate::live::ANDROID.into(),
         title: "Synthetic QA".into(),
         w: 680.,
         h: 420.,

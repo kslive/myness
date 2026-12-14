@@ -4,7 +4,7 @@ There are two independent application archives per version. Build and verify bot
 
 ## Check access after an upgrade
 
-Test the controller with local sharing enabled and the Bridge separately. Start from a working build, quit normally, then upgrade. Verify that working permissions stay on and a stale grant is requested once. Accessibility comes first because approving screen recording can relaunch the app. A relaunch should resume only an outstanding request. Recheck both the stream and input after granting access. Test a denied request, disabled local sharing, a second copy, an unchanged binary and a rollback as well.
+Test the controller with local sharing enabled and the Bridge separately. Start from a working build, quit normally, then upgrade. Verify that working permissions stay on and a stale grant is requested once. Accessibility comes first because approving screen recording can relaunch the app. When both grants are missing, the second prompt waits for Accessibility or a 20-second timeout. Check that opting out of sharing during this interval cancels the second request. A relaunch should resume only an outstanding request. Recheck both the stream and input after granting access. Test a denied request, disabled local sharing, a second copy, an unchanged binary and a rollback as well.
 
 An ad hoc build may require new local consent after replacement. The repair path does not relax signing, update verification or the user's ability to deny access.
 

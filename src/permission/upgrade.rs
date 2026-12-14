@@ -155,12 +155,6 @@ fn inspect(role: Role, returning: bool, enabled: fn() -> bool) -> io::Result<()>
         return Ok(());
     }
     thread::sleep(Duration::from_millis(950));
-    update::verify(&app, role, BUILD)?;
-    if !standard_copy(&app, role)
-        || Some(&update::digest(&binary)?) != CURRENT.get().map(|s| &s.initial.binary)
-    {
-        return Ok(());
-    }
     let mut prompted = false;
     // Screen recording can trigger an immediate system relaunch. Request
     // control first. Mark each attempt on disk before resetting that service.
@@ -169,11 +163,32 @@ fn inspect(role: Role, returning: bool, enabled: fn() -> bool) -> io::Result<()>
             continue;
         }
         if prompted {
-            thread::sleep(Duration::from_millis(1650));
+            // Accessibility opens System Settings asynchronously. Give it
+            // time to settle before the screen request can relaunch us.
+            // A denied or unanswered request must not block screen viewing.
+            for _ in 0..40 {
+                thread::sleep(Duration::from_millis(500));
+                if !main_sync(enabled) {
+                    return Ok(());
+                }
+                if Service::Accessibility.granted() {
+                    thread::sleep(Duration::from_millis(500));
+                    break;
+                }
+            }
+        }
+        // The user may have changed the installation or enabled a service
+        // while Settings was open. Recheck before each independent reset.
+        update::verify(&app, role, BUILD)?;
+        if !standard_copy(&app, role)
+            || Some(&update::digest(&binary)?) != CURRENT.get().map(|s| &s.initial.binary)
+        {
+            return Ok(());
         }
         if !main_sync(enabled) {
             break;
         }
+        initial.granted = access();
         initial.save(&file)?;
         if service.granted() {
             continue;

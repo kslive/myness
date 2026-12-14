@@ -386,6 +386,11 @@ pub struct Control {
     point: NSPoint,
     flags: u64,
 }
+// Coordinates are fractions of the rendered bounds. Use the full span
+// inside the image and keep either endpoint on the selected surface.
+fn axis(origin: f64, extent: f64, fraction: f64) -> f64 {
+    origin + (extent * fraction.clamp(0., 1.)).min((extent - 1.).max(0.))
+}
 impl Control {
     pub fn new(w: Window) -> io::Result<Self> {
         let rect = if w.id == 0 {
@@ -529,8 +534,8 @@ impl Control {
     }
     fn map(&self, i: &Input) -> NSPoint {
         p(
-            self.rect.origin.x + (self.rect.size.width - 1.) * i.x.clamp(0., 1.),
-            self.rect.origin.y + (self.rect.size.height - 1.) * i.y.clamp(0., 1.),
+            axis(self.rect.origin.x, self.rect.size.width, i.x),
+            axis(self.rect.origin.y, self.rect.size.height, i.y),
         )
     }
     fn bring_forward(&mut self, i: &Input) -> io::Result<()> {
@@ -761,6 +766,18 @@ impl Drop for Control {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pointer_matches_video_coordinates_and_stays_inside() {
+        for (x, w) in [(12., 400.), (-1200., 720.), (0., 301.5)] {
+            for f in [0., 0.25, 0.5, 0.75] {
+                assert_eq!(axis(x, w, f), x + w * f);
+            }
+            assert_eq!(axis(x, w, -0.5), x);
+            assert_eq!(axis(x, w, 1.), x + w - 1.);
+            assert_eq!(axis(x, w, 1.2), x + w - 1.);
+        }
+        assert_eq!(axis(-12., 1., 0.5), -12.);
+    }
     #[test]
     fn staged_close_requires_unique_exact_matches_in_both_lists() {
         let mut w = Window {

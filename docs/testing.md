@@ -29,7 +29,7 @@ bridge="dist/Myness Bridge.app/Contents/MacOS/MynessBridge"
 
 The release self-test checks both packaged roles and exercises signed metadata with a temporary key. It does not publish an update or replace an installation. The permissions command only reads the state of its own process. macOS can attribute a Terminal or SSH invocation to the caller. For the installed GUI process, confirm capture and input using the authenticated check below, then test a frame and an input event.
 
-The window probe needs macOS 14.4 or newer. It animates its own synthetic window, changes aspect ratio, measures the captured edges, encodes the corrected surfaces and counts decoded frames. It does not capture another app. Look for zero blank edges. The screen refresh rate and system load affect the sample count.
+The window probe needs macOS 14.4 or newer. It attaches a black toolbar outside its own bright synthetic window and uses the Android capture configuration. It changes aspect ratio, checks all four edges for toolbar inclusion or padding, encodes the corrected surfaces and counts decoded frames. It does not capture another app. Look for zero blank edges. The screen refresh rate and system load affect the sample count.
 
 ## Paired sessions
 
@@ -76,7 +76,7 @@ Record the build, machine class, number of active sessions, resolution, quality 
 1. Open a standalone SDK emulator on a test Mac and keep Stage Manager enabled. Verify one tile per running device under the selected Mac. Exclude the toolbar and settings windows.
 2. Select a tile with the window in the strip. Verify the SDK path and owner checks with an unbundled Qt process. Run the H.264 and JPEG paths, then hide the window and use the panel to bring it back. Wait for a decoded frame of the selected window.
 3. Switch between devices, close one and reuse its title on a new window. An old selector must fail without selecting a sibling or sending input.
-4. In a disposable test screen, tap targets near all four corners and the center. Check coordinates in the receiving app at fit and zoom, with a pointer hover during a tap and while switching input between the trackpad and touch.
+4. In a disposable test screen, tap targets near all four corners and the center. Locate the targets in the decoded video. With the emulator toolbar attached, the center of the phone must stay at the horizontal midpoint of the video. Check coordinates in the receiving app at fit and zoom, with a pointer hover during a tap and while switching input between the trackpad and touch.
 5. Turn off local control before choosing a hidden window. Check that the panel reports missing permissions. Confirm a denied screen recording grant also fails safely.
 
 ## Manual acceptance

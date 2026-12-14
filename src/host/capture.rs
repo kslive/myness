@@ -234,9 +234,10 @@ fn config(
     w: u32,
     h: u32,
     fps: u32,
-    desktop: bool,
+    window: &Window,
     cursor: bool,
 ) -> Retained<SCStreamConfiguration> {
+    let desktop = window.id == 0;
     unsafe {
         let cfg = SCStreamConfiguration::new();
         cfg.setWidth(w as _);
@@ -257,7 +258,10 @@ fn config(
             cfg.setIgnoreShadowsSingleWindow(true);
             cfg.setIgnoreGlobalClipSingleWindow(true);
             cfg.setShouldBeOpaque(true);
-            cfg.setIncludeChildWindows(true);
+            // Android Emulator attaches its tool strip as a second Qt window.
+            // Compositing it would squeeze the device into a fraction of the
+            // video while pointer coordinates still cover the device alone.
+            cfg.setIncludeChildWindows(window.app != crate::live::ANDROID);
         }
         cfg
     }
@@ -352,7 +356,7 @@ impl Capture {
                 hardware: enc.hardware,
                 codec: enc.codec().into(),
             })?;
-            let cfg = config(w, h, fps, screen, cursor);
+            let cfg = config(w, h, fps, &window, cursor);
             let video = Stream::start(
                 &filter,
                 &cfg,
@@ -379,8 +383,11 @@ impl Capture {
     }
     // Only the synthetic self-check calls this helper. It samples aggregate
     // luma at four edges and never retains or exports a screen image.
-    pub fn probe_edges(&self) -> Option<[u8; 4]> {
-        if self.window.pid as u32 != std::process::id() || self.window.app != "fixture" {
+    pub(super) fn probe_edges(&self) -> Option<[u8; 4]> {
+        if self.window.pid as u32 != std::process::id()
+            || self.window.app != crate::live::ANDROID
+            || self.window.title != "Synthetic QA"
+        {
             return None;
         }
         let guard = self.video.sink.ivars().frames.lock().ok()?;
@@ -422,7 +429,7 @@ impl Capture {
             return Ok(());
         }
         let (w, h, fps, bps) = settings(b.width, b.height, self.scale, self.quality);
-        let cfg = config(w, h, fps, self.window.id == 0, self.cursor);
+        let cfg = config(w, h, fps, &self.window, self.cursor);
         let frames = self.video.sink.ivars().frames.lock().unwrap();
         if !force
             && frames
@@ -544,6 +551,32 @@ impl Capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_emulator_excludes_attached_windows() {
+        let mut w = Window {
+            id: 21,
+            pid: 32,
+            app: crate::live::ANDROID.into(),
+            title: "Android Emulator - Demo:5554".into(),
+            w: 400.,
+            h: 800.,
+            visible: true,
+        };
+        for (width, height) in [(400, 800), (1440, 720)] {
+            w.app = crate::live::ANDROID.into();
+            let device = config(width, height, 60, &w, false);
+            w.app = "org.example.App".into();
+            let document = config(width, height, 30, &w, true);
+            unsafe {
+                assert!(!device.includeChildWindows());
+                assert!(document.includeChildWindows());
+                assert!(!device.preservesAspectRatio());
+            }
+        }
+        w.id = 0;
+        assert!(unsafe { config(1920, 1080, 30, &w, true).preservesAspectRatio() });
+    }
+
     #[test]
     fn unbundled_device_needs_the_exact_verified_window() {
         let mut w = Window {

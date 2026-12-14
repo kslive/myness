@@ -56,7 +56,7 @@ The direct Bridge connection stays on your LAN. Orca may also allow a paired mob
 
 ### Android Emulator
 
-Use Myness 2.2.3 or later on the controller and the same version of Bridge on a remote build Mac. Pick an already running standalone Android Emulator window on the selected Mac. Selecting a tile can bring that exact window forward from Stage Manager. If the device restarted, select its new tile. An old session cannot move to another device. Myness does not scan virtual device folders or start an emulator.
+Use Myness 2.2.4 or later on the controller and the same version of Bridge on a remote build Mac. Pick an already running standalone Android Emulator window on the selected Mac. Selecting a tile can bring that exact window forward from Stage Manager. If the device restarted, select its new tile. An old session cannot move to another device. Myness does not scan virtual device folders or start an emulator.
 
 ## Build from source
 
