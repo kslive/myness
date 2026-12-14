@@ -26,7 +26,7 @@ pub type Catalog = HashMap<String, Item>;
 type Active = HashMap<i32, (String, String, PathBuf)>;
 static CACHE: OnceLock<Mutex<Option<(Instant, Catalog)>>> = OnceLock::new();
 // Emulator windows are regular macOS windows, but the SDK's Qt host
-// may have no CFBundleIdentifier. Only consider an already visible window
+// may have no CFBundleIdentifier. Only consider an existing device window
 // owned by a matching process. Never query ADB or an AVD directory.
 fn android_executable(path: &Path) -> bool {
     matches!(
@@ -36,7 +36,7 @@ fn android_executable(path: &Path) -> bool {
         p.ends_with("emulator/qemu/darwin-aarch64") || p.ends_with("emulator/qemu/darwin-x86_64")
     })
 }
-fn android_owner(pid: i32) -> bool {
+pub(super) fn android_owner(pid: i32) -> bool {
     if pid <= 0 {
         return false;
     }
@@ -452,24 +452,17 @@ pub fn snapshot(app: Option<&str>) -> (Vec<String>, Vec<Window>) {
             let Some((pid, id, rect)) = geometry(&d) else {
                 continue;
             };
-            if rect.size.width < 70. || rect.size.height < 45. {
+            if rect.size.width <= 0. || rect.size.height <= 0. {
                 continue;
             }
             let title = obj_string(&d, "kCGWindowName");
-            let owner = obj_string(&d, "kCGWindowOwnerName");
             let android = app.is_none_or(|a| a == crate::live::ANDROID)
-                && (owner.starts_with("qemu-system")
-                    || owner.starts_with("Android Emulator")
-                    || title.starts_with("Android Emulator"))
+                && crate::live::android_device(&title)
                 && android_owner(pid);
+            if !android && (rect.size.width < 70. || rect.size.height < 45.) {
+                continue;
+            }
             let (bundle, name) = if android {
-                if rect.size.width < 120.
-                    || rect.size.height < 120.
-                    || title.is_empty()
-                    || title == "Extended controls"
-                {
-                    continue;
-                }
                 if !ids.iter().any(|id| id == crate::live::ANDROID) {
                     ids.push(crate::live::ANDROID.into())
                 }
@@ -498,7 +491,9 @@ pub fn snapshot(app: Option<&str>) -> (Vec<String>, Vec<Window>) {
                 },
                 w: rect.size.width,
                 h: rect.size.height,
-                visible: number(&d, "kCGWindowIsOnscreen") > 0. && !staged.contains(&rect),
+                visible: number(&d, "kCGWindowIsOnscreen") > 0.
+                    && !staged.contains(&rect)
+                    && (!android || (rect.size.width >= 120. && rect.size.height >= 120.)),
             });
         }
     }
@@ -547,6 +542,20 @@ fn after_activation(id: &str) -> Option<Vec<Window>> {
         let rows = objc2::rc::autoreleasepool(|_| snapshot(Some(id)).1);
         if stable.observe(&rows) {
             return Some(rows);
+        }
+    }
+    None
+}
+/// Wait for just this device. A second emulator may already be visible.
+pub(super) fn restored_device(target: &Window) -> Option<Window> {
+    let mut stable = StableWindows::default();
+    for delay in [65, 75, 90, 100, 120, 160, 200, 250, 300] {
+        std::thread::sleep(Duration::from_millis(delay));
+        let row = objc2::rc::autoreleasepool(|_| snapshot(Some(&target.app)).1)
+            .into_iter()
+            .find(|w| crate::stage::same_window(target, w));
+        if stable.observe(row.as_slice()) {
+            return row;
         }
     }
     None

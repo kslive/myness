@@ -404,12 +404,11 @@ impl Session {
         let end = tx.clone();
         thread::spawn(move || {
             let _ = end.send(Request::Finish(video.receive(reader, q, guard).map_err(
-                |e| {
-                    if e.kind() == io::ErrorKind::NotFound {
-                        "gone"
-                    } else {
-                        "offline"
-                    }
+                |e| match e.kind() {
+                    io::ErrorKind::NotFound => "gone",
+                    io::ErrorKind::PermissionDenied => "denied",
+                    io::ErrorKind::InvalidData => "video",
+                    _ => "offline",
                 },
             )));
         });

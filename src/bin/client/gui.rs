@@ -556,6 +556,7 @@ define_class!(
         fn shown(&self,_:&NSNotification){enqueue(Task::Visibility(true))}
         #[unsafe(method(applicationWillTerminate:))]
         fn stop(&self,_:&NSNotification){
+            myness::permission::record_on_quit(Role::Client);
             let reopen=client(|a|{a.local.take();a.save();a.screens.clear();a.viewers.clear();a.exit_update}).unwrap_or(false);
             update::on_quit(Role::Client,reopen);
         }

@@ -120,10 +120,25 @@ pub fn raise(w: &Window) -> bool {
     };
     let ax = lookup(w, rect);
     let pid = w.pid;
+    let restore_emulator =
+        !w.visible && w.app == crate::live::ANDROID && catalog::android_owner(pid);
     let active = main_sync(move || {
         NSRunningApplication::runningApplicationWithProcessIdentifier(pid).is_some_and(|app| {
             if app.isHidden() {
                 app.unhide();
+            }
+            if restore_emulator && !app.isActive() {
+                // Qt has no bundle identifier. Hand off activation to the
+                // process that owns the selected window, never a sibling AVD.
+                let host = objc2_app_kit::NSApplication::sharedApplication(
+                    objc2::MainThreadMarker::new().unwrap(),
+                );
+                host.activate();
+                host.yieldActivationToApplication(&app);
+                return app.activateFromApplication_options(
+                    &NSRunningApplication::currentApplication(),
+                    NSApplicationActivationOptions::empty(),
+                );
             }
             app.isActive() || app.activateWithOptions(NSApplicationActivationOptions::empty())
         })

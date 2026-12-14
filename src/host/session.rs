@@ -188,14 +188,20 @@ impl Session<'_> {
     fn video(&mut self) -> io::Result<&mut Capture> {
         self.capture.as_mut().ok_or_else(|| invalid("Выбери окно"))
     }
-    fn watch(&mut self, w: Window, q: u8) -> io::Result<()> {
+    fn watch(&mut self, mut w: Window, q: u8) -> io::Result<()> {
         if self.capture.is_some() {
             return Err(invalid("Для другого окна открой отдельный сеанс"));
         }
         if !access().capture {
             return Err(invalid("Разреши запись экрана для Myness Bridge"));
         }
-        if w.id > 0 && !w.visible && access().control {
+        if w.app == live::ANDROID && !w.visible {
+            if !access().control {
+                return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+            }
+            input::raise(&w);
+            w = catalog::restored_device(&w).ok_or_else(|| invalid("Окно эмулятора скрыто"))?;
+        } else if w.id > 0 && !w.visible && access().control {
             input::raise(&w);
             thread::sleep(Duration::from_millis(180));
         }

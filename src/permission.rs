@@ -1,9 +1,12 @@
 //! Only call from macOS setup UI or a paired Bridge permission action.
+mod upgrade;
 use crate::apple::*;
 use objc2::{class, msg_send};
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::NSURL;
 use std::sync::atomic::{AtomicU8, Ordering::*};
+pub use upgrade::check_install;
+pub use upgrade::record_on_quit;
 static ASKED: AtomicU8 = AtomicU8::new(0);
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {

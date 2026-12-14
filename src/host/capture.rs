@@ -272,6 +272,24 @@ pub struct Capture {
     tx: Out,
     cursor: bool,
 }
+// The Android SDK is an unbundled Qt process. The library's Android id
+// is synthetic and can never be compared to a macOS bundle identifier.
+// Check the selected CGWindowID, a fresh WindowServer PID and the SDK
+// executable. If ScreenCaptureKit supplies a PID it must agree as well.
+fn android_target(
+    window: &Window,
+    sc_id: u32,
+    sc_pid: Option<i32>,
+    verified: impl FnOnce() -> bool,
+) -> bool {
+    window.id != 0
+        && window.id == sc_id
+        && window.pid > 0
+        && window.app == crate::live::ANDROID
+        && crate::live::android_device(&window.title)
+        && sc_pid.is_none_or(|pid| pid == window.pid)
+        && verified()
+}
 impl Capture {
     pub fn new(window: Window, quality: u8, tx: Out, own: bool, cursor: bool) -> io::Result<Self> {
         unsafe {
@@ -299,11 +317,25 @@ impl Capture {
                     .windows()
                     .iter()
                     .find(|w| {
-                        w.windowID() == window.id
-                            && w.owningApplication().is_some_and(|app| {
-                                app.processID() == window.pid
-                                    && (own || app.bundleIdentifier().to_string() == window.app)
-                            })
+                        if w.windowID() != window.id {
+                            return false;
+                        }
+                        let owner = w.owningApplication();
+                        if !own && window.app == crate::live::ANDROID {
+                            return android_target(
+                                &window,
+                                w.windowID(),
+                                owner.map(|a| a.processID()),
+                                || {
+                                    catalog::android_owner(window.pid)
+                                        && catalog::bounds(window.id, window.pid).is_some()
+                                },
+                            );
+                        }
+                        owner.is_some_and(|app| {
+                            app.processID() == window.pid
+                                && (own || app.bundleIdentifier().to_string() == window.app)
+                        })
                     })
                     .ok_or_else(|| invalid("Окно уже закрыто или скрыто"))?;
                 SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &target)
@@ -467,7 +499,20 @@ impl Capture {
                     .iter()
                     .find(|a| {
                         a.processID() == self.window.pid
-                            && a.bundleIdentifier().to_string() == self.window.app
+                            && if self.window.app == crate::live::ANDROID {
+                                android_target(
+                                    &self.window,
+                                    self.window.id,
+                                    Some(a.processID()),
+                                    || {
+                                        catalog::android_owner(self.window.pid)
+                                            && catalog::bounds(self.window.id, self.window.pid)
+                                                .is_some()
+                                    },
+                                )
+                            } else {
+                                a.bundleIdentifier().to_string() == self.window.app
+                            }
                     })
                     .ok_or_else(|| invalid("Приложение недоступно для аудио"))?;
                 SCContentFilter::initWithDisplay_includingApplications_exceptingWindows(
@@ -499,6 +544,28 @@ impl Capture {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unbundled_device_needs_the_exact_verified_window() {
+        let mut w = Window {
+            id: 21,
+            pid: 32,
+            app: crate::live::ANDROID.into(),
+            title: "Android Emulator - Demo:5554".into(),
+            w: 400.,
+            h: 800.,
+            visible: true,
+        };
+        assert!(android_target(&w, 21, Some(32), || true));
+        assert!(android_target(&w, 21, None, || true));
+        assert!(!android_target(&w, 21, Some(33), || true));
+        assert!(!android_target(&w, 22, Some(32), || true));
+        assert!(!android_target(&w, 21, None, || false));
+        w.title = "Extended controls".into();
+        assert!(!android_target(&w, 21, Some(32), || true));
+        w.title = "Android Emulator - Demo".into();
+        w.app = "org.example.editor".into();
+        assert!(!android_target(&w, 21, Some(32), || true));
+    }
     #[test]
     fn size() {
         assert_eq!(settings(900., 620., 2., 2).0, 1800);

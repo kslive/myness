@@ -30,5 +30,7 @@ machines.json
 library.json
 bonjour-id
 setup-v1
+orca-setup-v1
+access-v1.json
 /credentials*
 /secrets*

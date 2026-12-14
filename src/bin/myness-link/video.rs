@@ -23,6 +23,23 @@ use std::{
 };
 const PHOTO: u8 = 3;
 
+// Keep transport loss distinct from a local capture or access failure.
+fn capture_error(message: &str) -> io::Error {
+    let text = message.to_lowercase();
+    let kind = if text.contains("запись экрана")
+        || text.contains("прав macos")
+        || text.contains("универсальный доступ")
+    {
+        io::ErrorKind::PermissionDenied
+    } else if text.contains("окно закрыто") || text.contains("окно уже закрыто")
+    {
+        io::ErrorKind::NotFound
+    } else {
+        io::ErrorKind::InvalidData
+    };
+    io::Error::from(kind)
+}
+
 #[derive(Default)]
 pub struct Pipeline {
     latest: Mutex<Option<DecodedImage>>,
@@ -164,9 +181,10 @@ impl Pipeline {
                             };
                             out.send(&json!({"event":"notice","code":code}))?;
                         }
-                        Reply::Fail { .. } | Reply::Notice { .. } | Reply::End => {
-                            return Err(invalid("Session unavailable"))
+                        Reply::Fail { message } | Reply::Notice { message } => {
+                            return Err(capture_error(&message))
                         }
+                        Reply::End => return Err(io::Error::from(io::ErrorKind::UnexpectedEof)),
                         _ => return Err(invalid("Unexpected reply")),
                     }
                 }
@@ -270,6 +288,22 @@ pub fn write(to: &mut impl Write, kind: u8, body: &[u8], stamp: u64) -> io::Resu
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn capture_failure_is_not_a_transport_failure() {
+        use std::io::ErrorKind::*;
+        assert_eq!(
+            super::capture_error("Не хватает прав macOS").kind(),
+            PermissionDenied
+        );
+        assert_eq!(
+            super::capture_error("Окно уже закрыто или скрыто").kind(),
+            NotFound
+        );
+        assert_eq!(
+            super::capture_error("Окно эмулятора скрыто").kind(),
+            InvalidData
+        );
+    }
     #[test]
     fn ordered_acknowledgements_cannot_satisfy_future_barriers() {
         let pipe = super::Pipeline::new();

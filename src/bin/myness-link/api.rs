@@ -146,7 +146,7 @@ pub fn choices(host: &str, app: &str, windows: &[Window]) -> Value {
         .filter(|w| w.selectable() && w.app == app)
         .take(128)
         .map(|w| {
-            json!({"id":token(host,w),"title":text(&w.title,160),"visible":w.visible,
+            json!({"id":token(host,w),"title":text(&w.title,160),"visible":w.panel_visible(),
                "width":w.w.round() as u32,"height":w.h.round() as u32})
         })
         .collect::<Vec<_>>();

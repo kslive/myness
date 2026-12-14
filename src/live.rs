@@ -6,6 +6,13 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const ANDROID: &str = "org.android.emulator.window";
+/// A Qt emulator has a separate tool strip, settings window and several
+/// hidden surfaces. Only a named device can be restored from Stage Manager.
+pub fn android_device(title: &str) -> bool {
+    title
+        .strip_prefix("Android Emulator - ")
+        .is_some_and(|s| !s.trim().is_empty())
+}
 pub fn simulator(app: &str) -> bool {
     matches!(app, crate::SIMULATOR | ANDROID)
 }
@@ -56,7 +63,9 @@ pub fn activity<'a>(
                 app: w.app.clone(),
                 id: token(&host, w),
                 title: title(&w.title),
-                visible: w.visible,
+                // Panel visibility means the user can select the device.
+                // The original Window still carries its real on-screen state.
+                visible: w.panel_visible(),
                 width: w.w.round() as u32,
                 height: w.h.round() as u32,
             });
@@ -83,6 +92,34 @@ pub fn activity<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn staged_emulator_keeps_the_same_tile_but_not_its_tool_strip() {
+        let w = Window {
+            app: ANDROID.into(),
+            title: "Android Emulator - Demo:5554".into(),
+            w: 42.,
+            h: 135.,
+            pid: 27,
+            id: 3,
+            visible: false,
+        };
+        let aux = Window {
+            id: 4,
+            title: "Extended controls".into(),
+            ..w.clone()
+        };
+        let feed = activity("local".into(), [ANDROID], &[w.clone(), aux]);
+        assert_eq!(feed.devices.len(), 1);
+        assert!(feed.devices[0].visible);
+        let visible = Window {
+            visible: true,
+            w: 410.,
+            h: 905.,
+            ..w
+        };
+        assert_eq!(feed.devices[0].id, token("local", &visible));
+        assert_ne!(feed.devices[0].id, token("other", &visible));
+    }
     #[test]
     fn only_open_windows_with_per_host_identity() {
         let w = Window {

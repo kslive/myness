@@ -42,6 +42,14 @@ impl Client {
             Ok(service) => {
                 self.local = Some(service);
                 let onboarding = store().join("orca-setup-v1");
+                permission::check_install(
+                    Role::Client,
+                    onboarding.exists() && !interactive,
+                    || {
+                        client(|a| a.local.is_some() && !a.sleeping && a.prefs.orca_local)
+                            .unwrap_or(false)
+                    },
+                );
                 if interactive || !onboarding.exists() {
                     let _ = atomic(&onboarding, b"1");
                     request();

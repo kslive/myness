@@ -551,6 +551,7 @@ define_class!(
                 activate(false);
             }
             update::ready(Role::Bridge);
+            myness::permission::check_install(Role::Bridge, !first, ||hub().accepting.load(Acquire));
             std::thread::spawn(move||{
                 if first{
                     std::thread::sleep(Duration::from_millis(650));
@@ -569,7 +570,11 @@ define_class!(
         #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
         fn reopened(&self,_:&NSApplication,_:bool)->bool{activate(true);false}
         #[unsafe(method(applicationWillTerminate:))]
-        fn app_end(&self,_:&NSNotification){hub().disconnect();update::on_quit(Role::Bridge,hub().updating.load(Acquire));}
+        fn app_end(&self,_:&NSNotification){
+            myness::permission::record_on_quit(Role::Bridge);
+            hub().disconnect();
+            update::on_quit(Role::Bridge,hub().updating.load(Acquire));
+        }
     }
     impl Delegate{
         #[unsafe(method(choose:))]

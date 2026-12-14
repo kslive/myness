@@ -74,11 +74,14 @@ pub struct Window {
     pub visible: bool,
 }
 impl Window {
+    pub fn panel_visible(&self) -> bool {
+        self.visible || (self.app == live::ANDROID && live::android_device(&self.title))
+    }
     /// Simulator also publishes off-screen helper windows, including one
     /// when every device is in the Stage Manager strip. They aren't devices.
     /// Keep them in status for process identity, never open them as viewers.
     pub fn selectable(&self) -> bool {
-        self.pid > 0 && self.id != 0 && (!live::simulator(&self.app) || self.visible)
+        self.pid > 0 && self.id != 0 && (!live::simulator(&self.app) || self.panel_visible())
     }
 }
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]

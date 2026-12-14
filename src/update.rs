@@ -361,14 +361,14 @@ fn extract(zip: &Path, to: &Path, role: Role, ver: &str) -> io::Result<PathBuf> 
     verify(&staged, role, ver)?;
     Ok(staged)
 }
-fn installed(role: Role) -> io::Result<PathBuf> {
+pub(crate) fn installed(role: Role) -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?.canonicalize()?;
     let app = exe
         .ancestors()
         .nth(3)
         .ok_or_else(|| invalid("Приложение не установлено"))?;
     if app.file_name() != Some(role.app().as_ref())
-        || exe.file_name() != Some(role.executable().as_ref())
+        || exe != app.join("Contents/MacOS").join(role.executable())
     {
         return Err(invalid("Неизвестный путь"));
     }
