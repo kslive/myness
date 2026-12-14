@@ -1,0 +1,38 @@
+# Security and privacy
+
+## Trust model
+
+A paired Mac is a remote operator. It can view screens, list and launch applications, request a window or process close, send input, interact with the clipboard and transfer files through Bridge. A capture filter scopes an individual video stream. The pairing grants broader access to the computer. Treat the controller as a trusted interactive desktop session. Only pair devices you own and trust.
+
+Bridge uses ordinary macOS permissions in the signed-in user session. macOS controls permission decisions, locking and authorization dialogs. The Bridge menu can pause access and disconnect active sessions. Use its trusted computer list to revoke a pairing. Removing a Mac from the controller clears the local reference. To revoke access at the source, also remove the controller in Bridge. Shut down Bridge or disable login launch when remote access is no longer needed.
+
+## Connection
+
+- Bonjour advertises `_myness._tcp` with a device class and a stable, truncated fingerprint of the installation public key. Nearby observers can recognize a returning device. Bonjour is a discovery hint.
+- Bridge binds to eligible local IPv4 interfaces on an ephemeral port. It checks the source subnet. Networks shared with untrusted clients still need normal firewall controls. No account service or internet relay is used.
+- Each installation generates its own static key. Control, video, audio and file data use encrypted Noise XX connections with X25519, AES-GCM and SHA-256. A new pairing requires comparing the transcript code and accepting both prompts. Do not approve unrelated requests. Saved peers are checked against the full public key after the handshake. Reinstallations with different keys require fresh confirmation.
+- Keep port forwarding off. A VPN, routed network, restricted client isolation or multicast filtering can prevent discovery. The project is intended for directly attached, trusted networks.
+
+## Optional Orca access
+
+The Orca panel runs a trusted worker on the controller. It asks the helper bundled with Myness to open a paired Mac, using the existing Myness identity and trust store. The panel receives display names, window titles, icons, frames and stream statistics. Treat every client allowed to use this Orca workspace as a potential operator. Remove lost clients in Orca. Revoking a remote Mac in Myness and revoking a mobile pairing in Orca are separate actions.
+
+The default for **This Mac in Orca** is off. When enabled on an unlocked controller, Myness accepts local connections from its helper on a private Unix socket, checks the user and executable paths and restricts local operations. The path checks are not a sandbox against malicious software running under the same account. Disabling the switch ends local sharing. The local endpoint does not expose clipboard, file, audio or pairing commands. Screen access and input still depend on macOS permissions.
+
+A paired phone can reach a workspace via the routes allowed by Orca, including a relay when configured. LAN discovery limits apply to the Bridge connection only. A mobile client on a different network may still receive video and send commands through Orca. Review the mobile connection mode separately when you require LAN-only access.
+
+## Data on disk
+
+Myness and Bridge have separate folders under `~/Library/Application Support/`. Each has a private identity file and its own list of trusted public keys. The controller also keeps display names, quality settings, favorite and recent application identifiers, and language preferences. Do not publish, synchronize or include those directories in a bug report. The local user account is part of the trust boundary. Anyone with access to the private key can impersonate the installation.
+
+The app does not record a screen history. A screen preview may stay in memory briefly after leaving its tab. Frame and audio decoding are local. Audio is off by default. Per-app audio can include sounds from other windows of the same process. Desktop audio may include the rest of the system.
+
+Clipboard transfers follow explicit copy, cut and paste gestures. Bridge rejects declared transient and concealed pasteboard types. Some applications omit these tags. Avoid copying secrets during a remote session. Sending a file and accepting a file offer write to `~/Myness Files/`. Each transfer supports a single regular file up to 4 GiB. Keep downloaded files private and check them before opening. Clipboard text is limited to 1 MiB and PNG data to 6 MiB.
+
+## Code signing and updates
+
+Local builds have no default update endpoint. Release builds with an explicit public verifier and repository contact GitHub Releases. Requests can reveal the public IP address, product and architecture to the download service. An update carries a signed manifest covering role, version, protocol, size and digest. Installation checks the macOS bundle identity and the existing developer signing requirement. An ad hoc build cannot receive an automatic replacement through this channel. See [the release guide](docs/releases.md).
+
+## Reporting an issue
+
+Use the repository's private vulnerability reporting channel if available. Include the macOS and Myness versions and a minimal reproduction with dummy windows. Exclude private keys, paired-device files, local paths, IP addresses, clipboard contents and original screen recordings. The project has not undergone a separate external security audit.
