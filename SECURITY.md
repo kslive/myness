@@ -29,6 +29,14 @@ The app does not record a screen history. A screen preview may stay in memory br
 
 Clipboard transfers follow explicit copy, cut and paste gestures. Bridge rejects declared transient and concealed pasteboard types. Some applications omit these tags. Avoid copying secrets during a remote session. Sending a file and accepting a file offer write to `~/Myness Files/`. Each transfer supports a single regular file up to 4 GiB. Keep downloaded files private and check them before opening. Clipboard text is limited to 1 MiB and PNG data to 6 MiB.
 
+### Permission recovery on macOS
+
+When local sharing is enabled, the installed app keeps a private `access-v1.json` in its own Application Support folder. This file records the app role, version, executable digest and two permission states. It also tracks outstanding requests across a system relaunch. It contains no device titles, media or credentials.
+
+The installed GUI checks its canonical location, verifies its bundle and rechecks access before using the system permission reset tool. Recovery is scoped to a previously working service and the bundle identifier for this role. A healthy grant, a fresh install and a downgrade skip recovery. Only a user at the Mac can approve the new system request. Neither peer commands nor the panel can invoke this reset.
+
+The local streaming helper can ask AppKit to show a selected Android window when control is available. The host resolves the panel's opaque selector, checks its SDK process, PID and exact window, and uses single-window capture. A missing target fails closed. No ADB connection, desktop fallback or list of configured emulators is involved.
+
 ## Code signing and updates
 
 Local builds have no default update endpoint. Release builds with an explicit public verifier and repository contact GitHub Releases. Requests can reveal the public IP address, product and architecture to the download service. An update carries a signed manifest covering role, version, protocol, size and digest. Installation checks the macOS bundle identity and the existing developer signing requirement. An ad hoc build cannot receive an automatic replacement through this channel. See [the release guide](docs/releases.md).

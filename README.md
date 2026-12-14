@@ -17,7 +17,7 @@ Use Apple silicon Macs on the same private IPv4 network. The app targets macOS 1
 
 If the Mac is missing, check that both devices are on the same subnet, local network access is allowed and the router permits multicast and traffic between clients. A locked session or a system prompt may require action on the remote Mac. An app with no normal macOS window may open without producing a stream.
 
-After replacing a locally signed Bridge, macOS can still show permissions for the previous build. Keep only the current copy in Applications. If Bridge reports missing access, remove its old entry from the affected Privacy & Security list, add the installed copy, approve the new request and reopen Bridge. Pairing keys remain in Application Support.
+Local builds can lose permissions when the signature changes. On upgrade, Myness and Bridge check the grants that worked previously. If macOS still shows a stale entry, the installed app can clear it and ask again. Approve the request in **System Settings → Privacy & Security** on the affected Mac. For an older build without an access record, remove just the stale entry, add the current app from Applications and reopen it. Pairings are preserved.
 
 ## Everyday use
 
@@ -53,6 +53,10 @@ The [Myness panel for Orca](https://github.com/kslive/orca-myness) is optional. 
 3. For projects run by an agent, use the [handoff instructions](https://github.com/kslive/orca-myness/tree/main/skills/myness) on the build Mac. Only active windows are listed.
 
 The direct Bridge connection stays on your LAN. Orca may also allow a paired mobile client to reach the controller via a relay. Review your Orca connection and [access settings](SECURITY.md) before sharing.
+
+### Android Emulator
+
+Use Myness 2.2.3 or later on the controller and the same version of Bridge on a remote build Mac. Pick an already running standalone Android Emulator window on the selected Mac. Selecting a tile can bring that exact window forward from Stage Manager. If the device restarted, select its new tile. An old session cannot move to another device. Myness does not scan virtual device folders or start an emulator.
 
 ## Build from source
 

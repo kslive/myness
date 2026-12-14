@@ -2,6 +2,12 @@
 
 There are two independent application archives per version. Build and verify both on Apple silicon. The default local build uses ad hoc signing and keeps the update channel disabled. Copying that build to another Mac can trigger Gatekeeper. Replacing it with a binary that has a different signature can also require the user to grant screen recording and Accessibility again.
 
+## Check access after an upgrade
+
+Test the controller with local sharing enabled and the Bridge separately. Start from a working build, quit normally, then upgrade. Verify that working permissions stay on and a stale grant is requested once. Accessibility comes first because approving screen recording can relaunch the app. A relaunch should resume only an outstanding request. Recheck both the stream and input after granting access. Test a denied request, disabled local sharing, a second copy, an unchanged binary and a rollback as well.
+
+An ad hoc build may require new local consent after replacement. The repair path does not relax signing, update verification or the user's ability to deny access.
+
 ## Configure a release channel
 
 Use a Developer ID Application identity, a public GitHub releases repository and an offline Ed25519 signing seed. Keep the seed separate from code signing credentials and the repository. Create it once in a private directory on the signing machine. The tool refuses to overwrite a file and prints only the **public** verifier.

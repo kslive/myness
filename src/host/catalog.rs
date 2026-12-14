@@ -36,6 +36,13 @@ fn android_executable(path: &Path) -> bool {
         p.ends_with("emulator/qemu/darwin-aarch64") || p.ends_with("emulator/qemu/darwin-x86_64")
     })
 }
+/// Check the exact SDK process and CGWindow again before a local handoff.
+pub fn android_window(w: &Window) -> bool {
+    w.app == crate::live::ANDROID
+        && crate::live::android_device(&w.title)
+        && android_owner(w.pid)
+        && bounds(w.id, w.pid).is_some()
+}
 pub(super) fn android_owner(pid: i32) -> bool {
     if pid <= 0 {
         return false;

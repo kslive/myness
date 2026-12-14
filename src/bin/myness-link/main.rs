@@ -1,5 +1,6 @@
 //! Single-session adapter for the Orca panel. Only connects to a saved peer
 //! discovered on a directly attached LAN. No pairing, SSH or file APIs.
+mod android;
 mod api;
 mod input;
 mod jpeg;
@@ -218,6 +219,7 @@ fn sync_modifiers(
     Ok(start.elapsed() < limit)
 }
 struct Session {
+    local: bool,
     mode: Mode,
     control: bool,
     input: Controller,
@@ -240,6 +242,13 @@ impl Session {
             Some("focus")
                 if self.control && self.target.is_some() && pipeline.held.load(Acquire) =>
             {
+                if let Some(window) = self
+                    .target
+                    .as_ref()
+                    .filter(|w| android::eligible(self.local, self.control, w))
+                {
+                    android::restore(window);
+                }
                 send(
                     w,
                     Command::Input {
@@ -507,7 +516,15 @@ fn run() -> Result<()> {
     let target = selector
         .map(|t| api::resolve(&mut channel, slot, t))
         .transpose()?;
+    let local = slot == myness::local::HOST;
+    if let Some(w) = target
+        .as_ref()
+        .filter(|w| !w.visible && android::eligible(local, control, w))
+    {
+        android::restore(w);
+    }
     Session {
+        local,
         mode,
         control,
         target,
@@ -565,6 +582,7 @@ mod tests {
     fn expired_gesture_releases_input_without_losing_video() {
         let mut writer: Writer = Box::new(io::sink());
         let mut session = Session {
+            local: false,
             mode: Mode::Avc,
             control: true,
             input: Controller::default(),

@@ -71,6 +71,14 @@ The round trip is restricted to the test bundle and window title. It checks vide
 
 Record the build, machine class, number of active sessions, resolution, quality and sample duration. CPU is process time divided by wall time, so 100% is one core. RSS includes shared mappings. Physical footprint is a separate measurement. Peak RSS is cumulative for that process. Compare repeat runs after warm-up. Decoded frame rate is not display rate, network round-trip time or input-to-photon latency.
 
+## Active Android windows
+
+1. Open a standalone SDK emulator on a test Mac and keep Stage Manager enabled. Verify one tile per running device under the selected Mac. Exclude the toolbar and settings windows.
+2. Select a tile with the window in the strip. Verify the SDK path and owner checks with an unbundled Qt process. Run the H.264 and JPEG paths, then hide the window and use the panel to bring it back. Wait for a decoded frame of the selected window.
+3. Switch between devices, close one and reuse its title on a new window. An old selector must fail without selecting a sibling or sending input.
+4. In a disposable test screen, tap targets near all four corners and the center. Check coordinates in the receiving app at fit and zoom, with a pointer hover during a tap and while switching input between the trackpad and touch.
+5. Turn off local control before choosing a hidden window. Check that the panel reports missing permissions. Confirm a denied screen recording grant also fails safely.
+
 ## Manual acceptance
 
 - Switch between two Macs with the same app open. Verify the selected window, input destination and file recipient in each session.

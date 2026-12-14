@@ -30,13 +30,16 @@ struct Installation {
 static CURRENT: OnceLock<Installation> = OnceLock::new();
 static CHECKING: AtomicBool = AtomicBool::new(false);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
     role: Role,
     version: String,
     binary: String,
     granted: Permissions,
+    // Only services not yet attempted. Older records (2.2.2) omit it.
+    #[serde(default)]
+    pending: Permissions,
 }
 impl Record {
     fn save(&self, file: &Path) -> io::Result<()> {
@@ -48,16 +51,30 @@ impl Record {
             return Permissions::default();
         };
         if self.role != old.role
-            || self.binary == old.binary
             || !valid_key(&old.binary)
             || !Version::parse(&old.version).is_ok_and(|v| v <= Version::parse(BUILD).unwrap())
         {
             return Permissions::default();
         }
+        let wanted = if self.binary == old.binary {
+            if self.version != old.version {
+                return Permissions::default();
+            }
+            &old.pending
+        } else {
+            &old.granted
+        };
         Permissions {
-            capture: old.granted.capture && !self.granted.capture,
-            control: old.granted.control && !self.granted.control,
+            capture: wanted.capture && !self.granted.capture,
+            control: wanted.control && !self.granted.control,
         }
+    }
+
+    fn take(&mut self, service: Service) -> bool {
+        std::mem::take(match service {
+            Service::Accessibility => &mut self.pending.control,
+            Service::Screen => &mut self.pending.capture,
+        })
     }
 }
 
@@ -115,13 +132,14 @@ fn inspect(role: Role, returning: bool, enabled: fn() -> bool) -> io::Result<()>
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok());
     let binary = app.join("Contents/MacOS").join(role.executable());
-    let initial = Record {
+    let mut initial = Record {
         role,
         version: BUILD.to_owned(),
         binary: update::digest(&binary)?,
         granted: access(),
+        pending: Permissions::default(),
     };
-    let lost = initial.lost(previous.as_ref().filter(|_| returning));
+    initial.pending = initial.lost(previous.as_ref().filter(|_| returning));
     if !main_sync(enabled) {
         return Ok(());
     }
@@ -129,11 +147,11 @@ fn inspect(role: Role, returning: bool, enabled: fn() -> bool) -> io::Result<()>
     // system prompt must not clear a grant or start another round.
     initial.save(&file)?;
     let _ = CURRENT.set(Installation {
-        file,
-        initial,
+        file: file.clone(),
+        initial: initial.clone(),
         enabled,
     });
-    if !lost.capture && !lost.control {
+    if initial.pending == Permissions::default() {
         return Ok(());
     }
     thread::sleep(Duration::from_millis(950));
@@ -144,17 +162,20 @@ fn inspect(role: Role, returning: bool, enabled: fn() -> bool) -> io::Result<()>
         return Ok(());
     }
     let mut prompted = false;
-    for (service, missing) in [
-        (Service::Screen, lost.capture),
-        (Service::Accessibility, lost.control),
-    ] {
-        if !missing {
+    // Screen recording can trigger an immediate system relaunch. Request
+    // control first. Mark each attempt on disk before resetting that service.
+    for service in [Service::Accessibility, Service::Screen] {
+        if !initial.take(service) {
             continue;
         }
         if prompted {
             thread::sleep(Duration::from_millis(1650));
         }
-        if !main_sync(enabled) || service.granted() {
+        if !main_sync(enabled) {
+            break;
+        }
+        initial.save(&file)?;
+        if service.granted() {
             continue;
         }
         let renewed = reset(role, service);
@@ -188,15 +209,21 @@ pub fn record_on_quit(role: Role) {
     if s.initial.role != role || !(s.enabled)() {
         return;
     }
+    // Preserve the most recent attempt even if the OS terminates us from
+    // a permission dialog. Never overwrite another installation's record.
+    let Some(mut record) = fs::read(&s.file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Record>(&b).ok())
+        .filter(|r| r.role == role && r.binary == s.initial.binary && r.version == BUILD)
+    else {
+        return;
+    };
     let granted = access();
-    if s.initial.granted != granted {
-        let _ = Record {
-            granted,
-            role,
-            version: BUILD.to_owned(),
-            binary: s.initial.binary.clone(),
-        }
-        .save(&s.file);
+    if record.granted != granted {
+        record.pending.capture &= !granted.capture;
+        record.pending.control &= !granted.control;
+        record.granted = granted;
+        let _ = record.save(&s.file);
     }
 }
 
@@ -209,8 +236,33 @@ mod tests {
             version: BUILD.to_owned(),
             binary: digit.repeat(64),
             granted: Permissions { capture, control },
+            pending: Permissions::default(),
         }
     }
+    #[test]
+    fn relaunch_resumes_only_the_unrequested_permission() {
+        let before = record(Role::Client, "a", true, true);
+        let mut old_json = serde_json::to_value(&before).unwrap();
+        old_json.as_object_mut().unwrap().remove("pending");
+        let before: Record = serde_json::from_value(old_json).unwrap();
+        let mut first = record(Role::Client, "b", false, false);
+        first.pending = first.lost(Some(&before));
+        assert!(first.take(Service::Accessibility));
+        assert!(!first.take(Service::Accessibility));
+        let disk: Record = serde_json::from_slice(&serde_json::to_vec(&first).unwrap()).unwrap();
+        for control in [false, true] {
+            let mut next = record(Role::Client, "b", false, control);
+            next.pending = next.lost(Some(&disk));
+            assert!(!next.take(Service::Accessibility));
+            assert!(next.take(Service::Screen));
+            assert_eq!(next.lost(Some(&next)), Permissions::default());
+        }
+        assert_eq!(
+            record(Role::Client, "b", true, true).lost(Some(&disk)),
+            Permissions::default()
+        );
+    }
+
     #[test]
     fn update_only_repairs_lost_grants() {
         for role in [Role::Bridge, Role::Client] {
