@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+def keyPath = System.getenv('MYNESS_SIGNING_FILE')
+def nativeLibs = layout.buildDirectory.dir('generated/rust')
+def rust = tasks.register('buildRust', Exec) {
+    workingDir rootDir
+    commandLine 'sh', 'build-native.sh', nativeLibs.get().asFile.absolutePath
+    inputs.files(fileTree('../native/src'), file('../native/Cargo.toml'), file('../native/Cargo.lock'),
+        file('../build-native.sh'), file('../../src/secure.rs'), file('../../src/wire.rs'), file('../../src/identity.rs'))
+    outputs.dir nativeLibs
+}
+
+android {
+    namespace 'io.kslive.myness'
+    compileSdk 37
+    ndkVersion '27.1.12297006'
+    defaultConfig {
+        applicationId 'io.kslive.myness'
+        minSdk 28
+        targetSdk 37
+        versionCode providers.gradleProperty('androidBuildCode').orElse('105').get().toInteger()
+        versionName providers.gradleProperty('androidBuildName').orElse('0.1.5').get()
+        ndk { abiFilters 'arm64-v8a' }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        if (keyPath) {
+            localTest {
+                storeFile file(keyPath)
+                keyAlias 'myness'
+                storePassword System.getenv('MYNESS_SIGNING_PASSWORD')
+                keyPassword System.getenv('MYNESS_SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            if (keyPath) signingConfig signingConfigs.localTest
+            minifyEnabled false
+        }
+    }
+    buildFeatures { compose true }
+    sourceSets { main { jniLibs.srcDir nativeLibs } }
+    // A personal invitation is opt-in and limited to a sideloaded release build.
+    // Generic builds, the debug client and public updates never include it.
+    def invitation = providers.gradleProperty('localInvitation').orNull
+    if (invitation != null) {
+        File session = file(invitation).canonicalFile
+        if (!session.isDirectory() || session.list().toList() != ['myness-join-v1.json'] ||
+            new File(session,'myness-join-v1.json').length() > 1024) {
+            throw new GradleException('Expected exactly one local invitation')
+        }
+        sourceSets.release.assets.srcDir session
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    packaging { resources.excludes += ['META-INF/AL2.0', 'META-INF/LGPL2.1'] }
+}
+tasks.named('preBuild').configure { dependsOn rust }
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.05.01')
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250107'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

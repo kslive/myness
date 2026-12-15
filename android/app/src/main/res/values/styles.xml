@@ -1,0 +1,12 @@
+<resources>
+    <style name="Myness" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#09090D</item>
+        <item name="android:colorBackground">#09090D</item>
+        <item name="android:colorAccent">#B49AFF</item>
+        <item name="android:navigationBarColor">#09090D</item>
+        <item name="android:statusBarColor">#09090D</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

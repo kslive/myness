@@ -1,12 +1,57 @@
+<div align="center">
+
+**English** · [Русский](README.ru.md)
+
+<img src="android/app/src/main/res/drawable-nodpi/myness.png" alt="" width="88" />
+
 # Myness
 
-[Русский](README.ru.md) · [Security and privacy](SECURITY.md) · [Testing](docs/testing.md) · [Releases](docs/releases.md) · [Myness for Orca](https://github.com/kslive/orca-myness)
+**Your Mac apps on an Android tablet, phone or another Mac.**
+
+Open one window, check a simulator or use the entire desktop over your local network.<br>
+Apps keep running on the original Mac. No account or streaming relay required.
+
+[**Android APK**](https://github.com/kslive/myness/releases/download/android-v0.1.5/Myness-Android-arm64.apk) · [**macOS client**](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-mac-arm64.zip) · [**Mac Bridge**](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-Bridge-mac-arm64.zip)
+
+</div>
+
+![Myness on an Android tablet showing a sample Mac, its running apps and three simulator windows](docs/android-tablet.webp)
+
+## What to install
+
+| Device | Download | Requirements |
+| --- | --- | --- |
+| The Mac you want to control | [Myness Bridge 2.2.4](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-Bridge-mac-arm64.zip) · [SHA-256](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-Bridge-mac-arm64.zip.sha256) | Apple silicon, macOS 14.2+ |
+| Android tablet or phone | [Myness 0.1.5 APK](https://github.com/kslive/myness/releases/download/android-v0.1.5/Myness-Android-arm64.apk) · [Release notes](https://github.com/kslive/myness/releases/tag/android-v0.1.5) | ARM64, Android 9+ |
+| Another Mac at your desk | [Myness 2.2.4](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-mac-arm64.zip) · [SHA-256](https://github.com/kslive/myness/releases/download/v2.2.4/Myness-mac-arm64.zip.sha256) | Apple silicon, macOS 14.2+ |
+
+**One Mac and a tablet?** Install Bridge on the Mac and the APK on the tablet. For Mac-to-Mac access, use Bridge on the remote Mac and Myness on the other one. Both roles can run on the same Mac.
+
+Unzip the Mac app into **Applications**. The Mac downloads are ad-hoc signed, without Apple notarization. Compare the ZIP with its SHA-256 file before opening it. If macOS blocks launch, see [Apple’s guide](https://support.apple.com/en-us/102445). These builds use manual updates. [Mac release notes](https://github.com/kslive/myness/releases/tag/v2.2.4)
+
+## Android
+
+1. Open **Myness Bridge** on the Mac. Allow local network access, screen recording and Accessibility. Connect both devices to the same private network.
+2. Install the APK and open Myness. Allow **Nearby devices** when prompted. Nearby Macs appear automatically. The Android interface currently uses Russian.
+3. Choose **Pair New Mac** from the Bridge menu, then select that Mac on Android within three minutes. Compare the code on both screens and confirm if it matches. The pairing is saved.
+4. Tap an app, a simulator or **Рабочий стол** (desktop). Use the window selector for up to three live views side by side.
+
+| On a desktop or app window | Gesture |
+| --- | --- |
+| Click or right-click | Tap with one or two fingers |
+| Scroll or drag | Swipe to scroll. Hold briefly, then drag to move or select |
+| Zoom or pan | Pinch to zoom. Move two fingers to pan the zoomed view |
+| Switch spaces | Swipe with three fingers in desktop view |
+
+A mouse, trackpad or keyboard also works. Tap the signal indicator for live frame rate and latency. Static windows may send few or no frames.
+
+**Updates** · Myness checks GitHub when opened, at most once a day. Use **Настройки → Обновления → Проверить** for an immediate check. Approve the installation in Android. Updating in place preserves paired Macs. Uninstalling clears the device identity.
+
+[Android setup, troubleshooting and builds](android/README.md) · [Security and privacy](SECURITY.md) · [Testing](docs/testing.md) · [Release guide](docs/releases.md) · [Optional Orca panel](https://github.com/kslive/orca-myness)
+
+## Mac to Mac
 
 ![Myness app library with three sample Macs](docs/myness-en.webp)
-
-Open a Mac application from another Mac on your local network. Each remote window has its own native macOS window, so you can keep a local editor beside a browser or a simulator running elsewhere. The remote application continues running on its original Mac.
-
-## Start here
 
 Use Apple silicon Macs on the same private IPv4 network. The app targets macOS 14.2 or newer. The standalone capture diagnostic needs 14.4 or newer. Tested on macOS 26 with Apple silicon.
 
@@ -19,7 +64,7 @@ If the Mac is missing, check that both devices are on the same subnet, local net
 
 Local builds can lose permissions when the signature changes. On upgrade, Myness and Bridge check the grants that worked previously. If macOS still shows a stale entry, the installed app can clear it and ask again. Approve the request in **System Settings → Privacy & Security** on the affected Mac. For an older build without an access record, remove just the stale entry, add the current app from Applications and reopen it. Pairings are preserved.
 
-## Everyday use
+## Mac controls
 
 | Gesture | Result |
 | --- | --- |
@@ -42,7 +87,7 @@ Change the Bridge language independently in its menu bar menu. Device labels, fi
 
 ![Three sample desktops in the Screens tab](docs/screens-en.webp)
 
-_Both images come from the built-in preview mode with sample devices._
+_The two Mac screenshots use the built-in preview. The Android screenshot shows the tablet app connected to a test Bridge with sample data._
 
 ## Open a running build in Orca
 
@@ -60,6 +105,8 @@ Use Myness 2.2.4 or later on the controller and the same version of Bridge on a 
 
 ## Build from source
 
+For the Android client, see [Android build instructions](android/README.md#build-locally). For the macOS client and Bridge, follow the steps below.
+
 Install the Apple command line tools and a current stable Rust toolchain for Apple silicon. The reference build used Rust 1.100.1. From this directory run
 
 ```sh
@@ -71,10 +118,10 @@ The packager builds both release executables, embeds the English and Russian usa
 
 ## How it works
 
-The code is Rust with native AppKit, QuartzCore, ScreenCaptureKit, VideoToolbox, CoreAudio and Accessibility bindings. A Bonjour advertisement identifies a nearby service. A Noise XX handshake establishes an encrypted connection and authenticates the peer against a pinned key after pairing. Bridge captures a selected window with its own ScreenCaptureKit filter. The hardware video path targets up to 60 frames per second, depending on activity and available resources. Idle windows can produce few or no new frames. No relay server, browser, shell, or third-party streaming client is required.
+The Mac apps use Rust with native AppKit, QuartzCore, ScreenCaptureKit, VideoToolbox, CoreAudio and Accessibility bindings. A Bonjour advertisement identifies a nearby service. A Noise XX handshake establishes an encrypted connection and authenticates the peer against a pinned key after pairing. Bridge captures a selected window with its own ScreenCaptureKit filter. The hardware video path targets up to 60 frames per second, depending on activity and available resources. Idle windows can produce few or no new frames. No relay server, browser, shell, or third-party streaming client is required.
 
 The controller can reconnect to the original app, process and window after interruption. A replacement window requires your selection. Closing a remote document can present a save dialog. Myness never confirms it for you.
 
 ## License and credits
 
-The original Myness code is licensed under [GPL-3.0-or-later](LICENSE). The single-window and input work draws on [OpenUU](https://github.com/onekb/OpenUU/tree/071426bf692d856df6d3a58b9c14827086526403) by onekb. Its [MIT notice](third-party/OpenUU-LICENSE.txt) and the [Rust dependency notices](third-party/NOTICES.txt) are included in both bundles. Apple frameworks are linked from the operating system.
+The original Myness code is licensed under [GPL-3.0-or-later](LICENSE). The single-window and input work draws on [OpenUU](https://github.com/onekb/OpenUU/tree/071426bf692d856df6d3a58b9c14827086526403) by onekb. Its [MIT notice](third-party/OpenUU-LICENSE.txt) and the [Rust dependency notices](third-party/NOTICES.txt) are included in both bundles. Apple frameworks are linked from the operating system. See also the [Android dependency notices](third-party/ANDROID-NOTICES.txt).

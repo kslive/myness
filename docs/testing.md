@@ -1,5 +1,7 @@
 # Testing Myness
 
+See [Android tests](../android/README.md#testing) for the emulator, fixture, input and video checks. The commands below target the macOS apps.
+
 Build on an Apple silicon Mac with an active graphical login, the macOS SDK and stable Rust. Run commands from the directory containing Cargo.lock. Keep the display awake for capture measurements. A headless or locked session can stop frame delivery.
 
 ## Checks without a second Mac

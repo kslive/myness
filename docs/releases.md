@@ -1,6 +1,21 @@
 # Release guide
 
-There are two independent application archives per version. Build and verify both on Apple silicon. The default local build uses ad hoc signing and keeps the update channel disabled. Copying that build to another Mac can trigger Gatekeeper. Replacing it with a binary that has a different signature can also require the user to grant screen recording and Accessibility again.
+[macOS downloads](https://github.com/kslive/myness/releases/tag/v2.2.4) · [Android downloads](https://github.com/kslive/myness/releases/tag/android-v0.1.5)
+
+## Android
+
+Use the [Android build and verification steps](../android/README.md#build-locally). Increase both the version name and code. Use the same private signing key and a clean checkout. Never pass a private invitation to a distribution build. Inspect both the APK and the source tree for local data.
+
+1. Test an in-place upgrade from the previous APK. Verify the app ID, release flags and signing certificate with Android build tools.
+2. Stage a stable release from the exact source commit with a separate tag such as `android-v0.1.5`. Attach `Myness-Android-arm64.apk`. Keep that filename unchanged across releases.
+3. Compare the uploaded SHA-256 digest and size with the tested build. Publish with `--latest=false` to preserve the Mac channel.
+4. Fetch the release and APK without credentials. Verify the public digest again. Check the update on an older Android client and confirm the current version reports no upgrade.
+
+## macOS
+
+There are two independent application archives per Mac version. Build and verify both on Apple silicon. The default local build uses ad hoc signing and keeps the update channel disabled. Copying that build to another Mac can trigger Gatekeeper. Replacing it with a binary that has a different signature can also require the user to grant screen recording and Accessibility again.
+
+The [2.2.4 release](https://github.com/kslive/myness/releases/tag/v2.2.4) follows the manual distribution path. Each ZIP has an adjacent `.sha256` file. For these ad-hoc builds, keep automatic updates disabled, run `cargo run --locked --example release -- self-test`, verify the extracted apps and publish the archives and checksums from the exact tag. State the signing status and platform requirements in the release notes. The self-test's temporary key is never used for distribution.
 
 ## Check access after an upgrade
 
@@ -8,7 +23,7 @@ Test the controller with local sharing enabled and the Bridge separately. Start 
 
 An ad hoc build may require new local consent after replacement. The repair path does not relax signing, update verification or the user's ability to deny access.
 
-## Configure a release channel
+## Optional signed macOS update channel
 
 Use a Developer ID Application identity, a public GitHub releases repository and an offline Ed25519 signing seed. Keep the seed separate from code signing credentials and the repository. Create it once in a private directory on the signing machine. The tool refuses to overwrite a file and prints only the **public** verifier.
 
@@ -23,7 +38,7 @@ Set `MYNESS_OTA_REPO` to the GitHub owner and repository in `owner/repository` f
 
 1. Bump the stable semantic version in Cargo.toml, update Cargo.lock and review the diff. The two apps must use compatible protocol versions. A protocol change needs a separate migration path.
 2. Run the tests and packaging commands below. The packager verifies the bundles and the designated requirement. It fails on an incomplete channel configuration.
-3. For public distribution, submit both signed archives for Apple notarization using your own credentials. Staple the accepted tickets to the app bundles. Recreate both archives with `ditto -c -k --norsrc --keepParent` after stapling. Validate each stapled bundle on a separate Mac. Keep the archive filenames exactly as generated.
+3. For this automatic update channel, submit both signed archives for Apple notarization using your own credentials. Staple the accepted tickets to the app bundles. Recreate both archives with `ditto -c -k --norsrc --keepParent` after stapling. Validate each stapled bundle on a separate Mac. Keep the archive filenames exactly as generated.
 4. Sign the final archives and run independent verification. Altering the ZIP after this step invalidates its manifest.
 
 ```sh

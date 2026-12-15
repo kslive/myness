@@ -1,0 +1,12 @@
+[package]
+name = "myness-android-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+myness = {path="../..",features=["orca"]}
+objc2-app-kit = {version = "0.3.2", default-features = false, features = ["NSWorkspace"]}
+objc2 = "0.6.5"
+base64 = "0.22"

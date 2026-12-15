@@ -1,7 +1,9 @@
 //! Per-user state only. Nothing here is copied into either application.
 use crate::{apple::location, invalid};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+#[path = "identity.rs"]
+mod identity;
+pub use identity::*;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
@@ -33,20 +35,6 @@ pub fn random<const N: usize>() -> io::Result<[u8; N]> {
     getrandom::fill(&mut b).map_err(|_| invalid("Нет системной энтропии"))?;
     Ok(b)
 }
-pub fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        let _ = write!(s, "{b:02x}");
-    }
-    s
-}
-pub fn pin_id(key: &str) -> String {
-    hex(&Sha256::digest(key.as_bytes())[..10])
-}
-pub fn valid_key(key: &str) -> bool {
-    key.len() == 64 && key.as_bytes().iter().all(|b| b.is_ascii_hexdigit())
-}
 pub fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| invalid("Неверный путь"))?;
     secure_dir(dir)?;
@@ -66,22 +54,7 @@ pub fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     }
     res
 }
-pub struct Identity {
-    pub(crate) private: Zeroizing<[u8; 32]>,
-    pub public: String,
-}
 impl Identity {
-    pub fn generate() -> io::Result<Self> {
-        let pair = crate::secure::builder()?
-            .generate_keypair()
-            .map_err(|_| invalid("Не удалось создать ключ"))?;
-        let mut private = Zeroizing::new([0u8; 32]);
-        private.copy_from_slice(&pair.private);
-        Ok(Self {
-            private,
-            public: hex(&pair.public),
-        })
-    }
     pub fn load(dir: &Path) -> io::Result<Self> {
         let _lock = ACCESS.lock().unwrap();
         secure_dir(dir)?;

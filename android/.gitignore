@@ -1,0 +1,14 @@
+/.gradle/
+/.kotlin/
+/local.properties
+**/build/
+/native/target/
+*.jks
+*.p12
+myness-join-v1.json
+*.keystore
+*.iml
+.cxx/
+.externalNativeBuild/
+
+/fixture/target/

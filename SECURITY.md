@@ -2,7 +2,7 @@
 
 ## Trust model
 
-A paired Mac is a remote operator. It can view screens, list and launch applications, request a window or process close, send input, interact with the clipboard and transfer files through Bridge. A capture filter scopes an individual video stream. The pairing grants broader access to the computer. Treat the controller as a trusted interactive desktop session. Only pair devices you own and trust.
+A paired Android device or Mac is a remote operator. It can view screens, list and launch applications, request a window or process close, send input, interact with the clipboard and transfer files through Bridge. A capture filter scopes an individual video stream. The pairing grants broader access to the computer. Treat the controller as a trusted interactive desktop session. Only pair devices you own and trust.
 
 Bridge uses ordinary macOS permissions in the signed-in user session. macOS controls permission decisions, locking and authorization dialogs. The Bridge menu can pause access and disconnect active sessions. Use its trusted computer list to revoke a pairing. Removing a Mac from the controller clears the local reference. To revoke access at the source, also remove the controller in Bridge. Shut down Bridge or disable login launch when remote access is no longer needed.
 
@@ -23,11 +23,17 @@ A paired phone can reach a workspace via the routes allowed by Orca, including a
 
 ## Data on disk
 
-Myness and Bridge have separate folders under `~/Library/Application Support/`. Each has a private identity file and its own list of trusted public keys. The controller also keeps display names, quality settings, favorite and recent application identifiers, and language preferences. Do not publish, synchronize or include those directories in a bug report. The local user account is part of the trust boundary. Anyone with access to the private key can impersonate the installation.
+On macOS, Myness and Bridge have separate folders under `~/Library/Application Support/`. Each has a private identity file and its own list of trusted public keys. The controller also keeps display names, quality settings, favorite and recent application identifiers, and language preferences. Do not publish, synchronize or include those directories in a bug report. The local user account is part of the trust boundary. Anyone with access to the private key can impersonate the installation.
 
 The app does not record a screen history. A screen preview may stay in memory briefly after leaving its tab. Frame and audio decoding are local. Audio is off by default. Per-app audio can include sounds from other windows of the same process. Desktop audio may include the rest of the system.
 
 Clipboard transfers follow explicit copy, cut and paste gestures. Bridge rejects declared transient and concealed pasteboard types. Some applications omit these tags. Avoid copying secrets during a remote session. Sending a file and accepting a file offer write to `~/Myness Files/`. Each transfer supports a single regular file up to 4 GiB. Keep downloaded files private and check them before opening. Clipboard text is limited to 1 MiB and PNG data to 6 MiB.
+
+### Android
+
+Myness encrypts its device identity with an AES-GCM wrapping key in Android Keystore. Paired public keys, labels and connection hints live in app-private storage. Android backup is disabled. Install updates over the existing app to preserve pairings. If a tablet is lost, revoke its access in Bridge on every paired Mac. Removing the app from a tablet does not revoke the key on a Mac.
+
+Discovery is limited to the local network. The public APK contains no preconfigured machines or invitations. The optional local provisioning helper is for a privately managed device only. Treat an invitation as a secret until it expires. Never share an APK built with one.
 
 ### Permission recovery on macOS
 
@@ -39,7 +45,9 @@ The local streaming helper can ask AppKit to show a selected Android window when
 
 ## Code signing and updates
 
-Local builds have no default update endpoint. Release builds with an explicit public verifier and repository contact GitHub Releases. Requests can reveal the public IP address, product and architecture to the download service. An update carries a signed manifest covering role, version, protocol, size and digest. Installation checks the macOS bundle identity and the existing developer signing requirement. An ad hoc build cannot receive an automatic replacement through this channel. See [the release guide](docs/releases.md).
+Local macOS builds have no default update endpoint. Release builds with an explicit public verifier and repository contact GitHub Releases. Requests can reveal the public IP address, product and architecture to the download service. An update carries a signed manifest covering role, version, protocol, size and digest. Installation checks the macOS bundle identity and the existing developer signing requirement. An ad hoc build cannot receive an automatic replacement through this channel. See [the release guide](docs/releases.md).
+
+The Android app checks public GitHub releases over HTTPS on demand and, by default, up to once a day when opened. You can turn off automatic checks in settings. GitHub and its download service can see the connection IP address. These requests omit Bridge keys, labels and session content. Android updates must match the release URL, digest, application ID and installed signing certificate and have a higher version. Installation needs user approval. The Android channel is independent of the macOS update manifests.
 
 ## Reporting an issue
 
